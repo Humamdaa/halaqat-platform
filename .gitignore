@@ -1,0 +1,49 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local.env
+**/key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+**/.netrc
+**/.npmrc.local
+**/service-account*.json
+
+# Flutter and Dart tool output
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+*.symbols
+*.apk
+*.aab
+*.apks
+
+# Native tool output and local SDK paths
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+android/local.properties
+android/captures/
+**/GeneratedPluginRegistrant.java
+windows/flutter/ephemeral/
+supabase/.branches/
+supabase/.temp/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
