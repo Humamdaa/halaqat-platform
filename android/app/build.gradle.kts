@@ -4,6 +4,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseSigning = listOf(
+    "HALAQAT_KEYSTORE_PATH",
+    "HALAQAT_KEYSTORE_PASSWORD",
+    "HALAQAT_KEY_ALIAS",
+    "HALAQAT_KEY_PASSWORD",
+).associateWith { providers.environmentVariable(it).orNull }
+
+val hasReleaseSigning = releaseSigning.values.any { !it.isNullOrBlank() }
+if (hasReleaseSigning) {
+    val missing = releaseSigning.filterValues { it.isNullOrBlank() }.keys
+    require(missing.isEmpty()) { "Incomplete Android release signing configuration: $missing" }
+    require(file(releaseSigning.getValue("HALAQAT_KEYSTORE_PATH")!!).isFile) {
+        "Android release keystore file was not found"
+    }
+}
+
 android {
     namespace = "com.example.halaqat_real_app"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +45,18 @@ android {
         versionName = flutter.versionName
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseSigning.getValue("HALAQAT_KEYSTORE_PATH")!!)
+            storePassword = releaseSigning.getValue("HALAQAT_KEYSTORE_PASSWORD")
+            keyAlias = releaseSigning.getValue("HALAQAT_KEY_ALIAS")
+            keyPassword = releaseSigning.getValue("HALAQAT_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 }
