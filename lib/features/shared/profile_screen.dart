@@ -82,15 +82,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await service.updateSupervisorWhatsapp(whatsapp.text.trim());
     }
 
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('تم الحفظ')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (profile == null || membership == null)
+    if (profile == null || membership == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     return ListView(padding: const EdgeInsets.all(18), children: [
       const Text('معلوماتي',
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),

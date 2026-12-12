@@ -52,8 +52,9 @@ class _SessionEditorScreenState extends State<SessionEditorScreen> {
               future: loadStudents(),
               builder: (context, snap) {
                 final students = snap.data ?? [];
-                if (snap.connectionState != ConnectionState.done)
+                if (snap.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
+                }
                 return ListView(padding: const EdgeInsets.all(16), children: [
                   Text('${date.year}-${date.month}-${date.day}',
                       style: const TextStyle(
@@ -146,12 +147,15 @@ class _StudentEditorState extends State<_StudentEditor> {
   void err(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   Future<void> save() async {
-    if (n(dua) > val('max_dua_points'))
+    if (n(dua) > val('max_dua_points')) {
       return err('الدعاء أكبر من الحد المسموح');
-    if (n(participation) > val('max_participation_points'))
+    }
+    if (n(participation) > val('max_participation_points')) {
       return err('المشاركة أكبر من الحد المسموح');
-    if (n(clothing) > val('max_clothing_points'))
+    }
+    if (n(clothing) > val('max_clothing_points')) {
       return err('اللباس أكبر من الحد المسموح');
+    }
     await service.upsertRecord({
       'session_id': widget.sessionId,
       'student_id': widget.studentId,
@@ -169,18 +173,20 @@ class _StudentEditorState extends State<_StudentEditor> {
       'notes': notes.text.trim(),
       'updated_by': service.userId,
     });
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تم حفظ ${widget.studentName}')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!loaded)
+    if (!loaded) {
       return const Card(
           child: Padding(
               padding: EdgeInsets.all(16),
               child: Center(child: CircularProgressIndicator())));
+    }
     final prev = previous?['next_memorization_text']?.toString();
     return Card(
         child: ExpansionTile(

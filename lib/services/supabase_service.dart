@@ -36,8 +36,9 @@ class SupabaseService {
       throw Exception('رابط الدعوة غير صالح أو متوقف.');
     }
     final link = links.first;
-    if (link['role'] != role)
+    if (link['role'] != role) {
       throw Exception('نوع التسجيل لا يطابق رابط الدعوة.');
+    }
 
     final result = await client.auth.signUp(
       email: AppConfig.internalEmail(username),
