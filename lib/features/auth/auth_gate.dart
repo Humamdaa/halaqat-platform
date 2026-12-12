@@ -23,7 +23,8 @@ class AuthGate extends StatelessWidget {
           future: SupabaseService.instance.currentMembership(),
           builder: (context, m) {
             if (m.connectionState != ConnectionState.done) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()));
             }
             if (m.data == null) return const PendingScreen();
             return switch (m.data!.role) {

@@ -439,7 +439,7 @@ class MosqueAdminController extends ChangeNotifier {
     _loadingTerms.clear();
     _loadingCircles.clear();
     _updatingTermStatus.clear();
-    
+
     await loadTerms();
   }
 
@@ -511,18 +511,6 @@ class MosqueAdminController extends ChangeNotifier {
       id: row['id']?.toString() ?? '',
       fullName: row['full_name']?.toString() ?? '',
       username: row['username']?.toString() ?? '',
-    );
-  }
-
-  DateTime? _parseDate(
-    dynamic value,
-  ) {
-    if (value == null) {
-      return null;
-    }
-
-    return DateTime.tryParse(
-      value.toString(),
     );
   }
 

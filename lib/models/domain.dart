@@ -52,7 +52,8 @@ class JoinRequestItem {
       fullName: profile['full_name']?.toString() ?? '',
       username: profile['username']?.toString() ?? '',
       role: map['requested_role'].toString(),
-      applicationData: (map['application_data'] as Map?)?.cast<String, dynamic>() ?? {},
+      applicationData:
+          (map['application_data'] as Map?)?.cast<String, dynamic>() ?? {},
     );
   }
 }

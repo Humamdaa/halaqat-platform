@@ -11,7 +11,8 @@ class AppConfig {
   }
 
   static String internalEmail(String username) {
-    final clean = username.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '');
+    final clean =
+        username.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '');
     return '$clean@halaqat.local';
   }
 }

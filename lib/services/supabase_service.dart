@@ -32,7 +32,9 @@ class SupabaseService {
     final resolved =
         await client.rpc('resolve_join_link', params: {'p_token': token});
     final links = List<Map<String, dynamic>>.from(resolved as List);
-    if (links.isEmpty) throw Exception('رابط الدعوة غير صالح أو متوقف.');
+    if (links.isEmpty) {
+      throw Exception('رابط الدعوة غير صالح أو متوقف.');
+    }
     final link = links.first;
     if (link['role'] != role)
       throw Exception('نوع التسجيل لا يطابق رابط الدعوة.');
@@ -163,31 +165,7 @@ class SupabaseService {
         .eq('status', 'pending')
         .order('created_at');
 
-    print('================ RAW JOIN REQUESTS ================');
-    print("id modque : $mosqueId");
-    print(rows);
-
-    for (final row in rows) {
-      print('ROW: $row');
-      print('PROFILE: ${row['profiles']}');
-    }
-
-    final result =
-        rows.map<JoinRequestItem>((e) => JoinRequestItem.fromMap(e)).toList();
-
-    print('================ MAPPED JOIN REQUESTS ================');
-
-    for (final req in result) {
-      print(
-        'id=${req.id} | '
-        'fullName="${req.fullName}" | '
-        'username="${req.username}" | '
-        'role="${req.role}" | '
-        'applicationData=${req.applicationData}',
-      );
-    }
-
-    return result;
+    return rows.map(JoinRequestItem.fromMap).toList();
   }
 
   Future<void> rejectRequest(String requestId) async {
