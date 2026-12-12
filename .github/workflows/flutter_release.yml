@@ -1,0 +1,107 @@
+name: Flutter Android Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Validate release tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+      - name: Checkout tagged source
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          cache: true
+
+      - name: Configure app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          python3 - <<'PYKEY'
+          import os, json, base64
+          key = os.environ['SUPABASE_ANON_KEY']
+          if not key.startswith('sb_publishable_'):
+              try:
+                  payload = key.split('.')[1]
+                  role = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))['role']
+                  assert role == 'anon'
+              except Exception:
+                  raise SystemExit('Use a Supabase publishable or legacy anon key only.') from None
+          PYKEY
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env
+          version=$(awk '$1 == "version:" {print $2; exit}' pubspec.yaml)
+          test "v${version%%+*}" = "$RELEASE_TAG"
+          flutter pub get
+
+      - name: Build signed ARM64 APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HALAQAT_KEYSTORE_BASE64 }}
+          HALAQAT_KEYSTORE_PASSWORD: ${{ secrets.HALAQAT_KEYSTORE_PASSWORD }}
+          HALAQAT_KEY_ALIAS: ${{ secrets.HALAQAT_KEY_ALIAS }}
+          HALAQAT_KEY_PASSWORD: ${{ secrets.HALAQAT_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          test -n "$HALAQAT_KEYSTORE_PASSWORD"
+          test -n "$HALAQAT_KEY_ALIAS"
+          test -n "$HALAQAT_KEY_PASSWORD"
+          export HALAQAT_KEYSTORE_PATH="$RUNNER_TEMP/halaqat-release.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HALAQAT_KEYSTORE_PATH"
+          trap 'rm -f "$HALAQAT_KEYSTORE_PATH"' EXIT
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk arm64-release.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$signer"
+          "$signer" verify --verbose --print-certs arm64-release.apk
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release.json"; then
+            if jq -e '.assets | any(.name == "arm64-release.apk")' "$RUNNER_TEMP/release.json" >/dev/null; then
+              echo 'APK already attached; refusing to overwrite a published asset.'
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" arm64-release.apk --repo "$GITHUB_REPOSITORY"
+            gh release edit "$RELEASE_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" arm64-release.apk --verify-tag --title "Halaqat $RELEASE_TAG" --generate-notes --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets
