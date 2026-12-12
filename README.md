@@ -1,4 +1,4 @@
-﻿# Halaqat | حلقات
+# Halaqat | حلقات
 
 Halaqat is an Arabic-first Flutter app for managing Quran study circles. It connects mosque supervisors, teachers, and students through role-based workflows backed by Supabase.
 
@@ -23,7 +23,7 @@ Supabase provides Auth, PostgreSQL, row-level security, and Storage. Reports use
 
 ## Local setup
 
-Install Flutter 3.47.0 and run `flutter doctor`. For Android, install the Android SDK and use a JDK supported by the project’s Android Gradle Plugin. The CI workflow uses Java 17.
+Install Flutter 3.47.0 and run `flutter doctor`. For Android, install the Android SDK and use a JDK supported by the project’s Android Gradle Plugin.
 
 Copy `.env.example` to `.env` and fill in the client settings. PowerShell users can run `Copy-Item .env.example .env`.
 
@@ -67,10 +67,5 @@ The feature tests use local fixtures rather than a live Supabase project. Run th
 The current release is **1.0.0**, with Android version code **4**. Android uses the existing package ID to preserve installation identity. For future updates, reuse the release signing key and increment the version code.
 
 Set `HALAQAT_KEYSTORE_PATH`, `HALAQAT_KEYSTORE_PASSWORD`, `HALAQAT_KEY_ALIAS`, and `HALAQAT_KEY_PASSWORD` through your local secret manager before building. Run `apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk` to verify the result. Builds without signing credentials are unsigned verification artifacts.
-
-GitHub Actions runs formatting, analysis, tests, and an Android release build. To request a signed build from `main`, configure the `android-release` environment and run **Flutter Android** with **sign_release** enabled.
-
-- Environment variables for Actions: `SUPABASE_URL` and `SUPABASE_ANON_KEY`
-- Environment secrets for Actions: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`
 
 Store the keystore and recovery credentials in backed-up, access-controlled storage. Android updates require the same signing identity.
