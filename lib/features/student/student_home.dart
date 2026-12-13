@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 import '../../models/domain.dart';
 import '../../models/point_adjustment.dart';
 import '../../models/student_performance.dart';
@@ -75,7 +76,7 @@ class _StudentProgressState extends State<StudentProgress> {
                 child: TextButton.icon(
               onPressed: _retry,
               icon: const Icon(Icons.refresh),
-              label: const Text('تعذر تحميل التقدم · إعادة المحاولة'),
+              label: Text(AppError.from(snapshot.error).message),
             ));
           }
           final history = data.sessions;

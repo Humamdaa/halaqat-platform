@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/point_adjustment.dart';
 
@@ -79,11 +80,14 @@ class _PointAdjustmentDialogState extends State<PointAdjustmentDialog> {
             ? 'لا يمكن تعديل النقاط لهذا الطالب في هذه الحلقة.'
             : 'تعذّر قبول التعديل. تحقّق من القيمة والسبب.';
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'تعذّر تأكيد الحفظ. أعد المحاولة لإرسال الطلب نفسه.';
+        final failure = AppError.from(error);
+        _error = failure == AppError.unexpected
+            ? 'تعذّر تأكيد الحفظ. أعد المحاولة لإرسال الطلب نفسه.'
+            : failure.message;
       });
     }
   }

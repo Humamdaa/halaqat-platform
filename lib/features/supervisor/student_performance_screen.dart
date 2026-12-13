@@ -259,10 +259,8 @@ class _StudentPerformanceScreenState extends State<StudentPerformanceScreen> {
                             ),
                         ],
                         if (controller.loading) const LinearProgressIndicator(),
-                        if (controller.failed)
-                          ReportRetry(
-                              label: 'تعذر تحميل بيانات الطالب',
-                              retry: controller.retry),
+                        if (controller.errorMessage case final message?)
+                          ReportRetry(label: message, retry: controller.retry),
                         if (controller.hasMore &&
                             !controller.loading &&
                             !controller.failed)

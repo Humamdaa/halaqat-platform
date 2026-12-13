@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import '../../../core/errors/app_error.dart';
 
 import '../../../services/supabase_service.dart';
 import 'mosque_admin_models.dart';
@@ -125,9 +126,7 @@ class MosqueAdminController extends ChangeNotifier {
         mosqueId,
       );
     } catch (error, stackTrace) {
-      _screenError = _userMessage(
-        error,
-      );
+      _screenError = AppError.from(error).message;
 
       _logError(
         'loadTerms',
@@ -177,7 +176,7 @@ class MosqueAdminController extends ChangeNotifier {
           )
           .toList();
     } catch (error, stackTrace) {
-      _termErrors[termId] = _userMessage(error);
+      _termErrors[termId] = AppError.from(error).message;
 
       _logError(
         'loadCircles',
@@ -242,7 +241,7 @@ class MosqueAdminController extends ChangeNotifier {
         students: students,
       );
     } catch (error, stackTrace) {
-      _circleErrors[circleId] = _userMessage(error);
+      _circleErrors[circleId] = AppError.from(error).message;
 
       _logError(
         'loadMembers',
@@ -283,7 +282,7 @@ class MosqueAdminController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _userMessage(error);
+      _actionError = AppError.from(error).message;
 
       _logError(
         'createTerm',
@@ -328,7 +327,7 @@ class MosqueAdminController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _userMessage(error);
+      _actionError = AppError.from(error).message;
 
       _logError(
         'createCircle',
@@ -373,7 +372,7 @@ class MosqueAdminController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _userMessage(error);
+      _actionError = AppError.from(error).message;
 
       _logError(
         'renameCircle',
@@ -411,7 +410,7 @@ class MosqueAdminController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _userMessage(error);
+      _actionError = AppError.from(error).message;
 
       _logError(
         'uploadCircleLogo',
@@ -482,9 +481,7 @@ class MosqueAdminController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _userMessage(
-        error,
-      );
+      _actionError = AppError.from(error).message;
 
       _logError(
         'setTermActive',
@@ -514,38 +511,13 @@ class MosqueAdminController extends ChangeNotifier {
     );
   }
 
-  String _userMessage(
-    Object error,
-  ) {
-    final raw = error.toString().toLowerCase();
-
-    if (raw.contains('socketexception') ||
-        raw.contains('failed host lookup') ||
-        raw.contains('network') ||
-        raw.contains('clientexception')) {
-      return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
-    }
-
-    if (raw.contains('23505') || raw.contains('duplicate')) {
-      return 'هذه البيانات موجودة مسبقاً.';
-    }
-
-    if (raw.contains('42501') ||
-        raw.contains('permission') ||
-        raw.contains('not authorized')) {
-      return 'ليس لديك صلاحية لتنفيذ هذه العملية.';
-    }
-
-    return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
-  }
-
   void _logError(
     String operation,
     Object error,
     StackTrace stackTrace,
   ) {
     debugPrint(
-      'MosqueAdminController.$operation: $error',
+      'MosqueAdminController.$operation: ${error.runtimeType}',
     );
 
     debugPrintStack(

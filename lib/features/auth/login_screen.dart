@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 import '../../services/supabase_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.initialError});
+
+  final AppError? initialError;
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -10,19 +13,28 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final username = TextEditingController();
   final password = TextEditingController();
-  final invite = TextEditingController();
   bool loading = false;
-  String? error;
+  late String? error = widget.initialError?.message;
 
   Future<void> login() async {
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       await SupabaseService.instance.signIn(username.text, password.text);
-    } catch (e) {
-      setState(() => error = '$e');
+    } on AppError catch (failure) {
+      if (mounted) setState(() => error = failure.message);
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  @override
+  void dispose() {
+    username.dispose();
+    password.dispose();
+    super.dispose();
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/teacher_models.dart';
 import '../../models/teacher_circle_report.dart';
@@ -48,7 +49,7 @@ class TeacherHomeController extends ChangeNotifier {
         await Future.wait(circles.skip(start).take(batchSize).map(_loadReport));
       }
     } catch (error, stackTrace) {
-      _errorMessage = _messageFor(error);
+      _errorMessage = AppError.from(error).message;
       _logError('TeacherHomeController.load', error, stackTrace);
     } finally {
       _isLoading = false;
@@ -122,7 +123,7 @@ class TeacherCircleController extends ChangeNotifier {
       report = await _service.getTeacherCircleReport(circle);
       _sessions = report!.sessions.map((item) => item.session).toList();
     } catch (error, stackTrace) {
-      _errorMessage = _messageFor(error);
+      _errorMessage = AppError.from(error).message;
       _logError(
         'TeacherCircleController.load',
         error,
@@ -175,7 +176,7 @@ class TeacherCircleController extends ChangeNotifier {
 
       return session;
     } catch (error, stackTrace) {
-      _actionError = _messageFor(error);
+      _actionError = AppError.from(error).message;
       _logError(
         'TeacherCircleController.createSession',
         error,
@@ -211,7 +212,7 @@ class TeacherCircleController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _messageFor(error);
+      _actionError = AppError.from(error).message;
       _logError(
         'TeacherCircleController.deleteSession',
         error,
@@ -284,7 +285,7 @@ class TeacherSessionController extends ChangeNotifier {
         session: session,
       );
     } catch (error, stackTrace) {
-      _errorMessage = _messageFor(error);
+      _errorMessage = AppError.from(error).message;
 
       _logError(
         'TeacherSessionController.load',
@@ -339,7 +340,7 @@ class TeacherSessionController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _messageFor(error);
+      _actionError = AppError.from(error).message;
       _logError(
         'TeacherSessionController.saveStudent',
         error,
@@ -370,7 +371,7 @@ class TeacherSessionController extends ChangeNotifier {
 
       return true;
     } catch (error, stackTrace) {
-      _actionError = _messageFor(error);
+      _actionError = AppError.from(error).message;
       _logError(
         'TeacherSessionController.saveAll',
         error,
@@ -391,34 +392,11 @@ class TeacherSessionController extends ChangeNotifier {
   }
 }
 
-String _messageFor(Object error) {
-  final raw = error.toString().toLowerCase();
-
-  if (raw.contains('socketexception') ||
-      raw.contains('failed host lookup') ||
-      raw.contains('clientexception') ||
-      raw.contains('network')) {
-    return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
-  }
-
-  if (raw.contains('42501') ||
-      raw.contains('permission') ||
-      raw.contains('not authorized')) {
-    return 'ليس لديك صلاحية لتنفيذ هذه العملية.';
-  }
-
-  if (raw.contains('23505') || raw.contains('duplicate')) {
-    return 'هذه البيانات موجودة مسبقاً.';
-  }
-
-  return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
-}
-
 void _logError(
   String operation,
   Object error,
   StackTrace stackTrace,
 ) {
-  debugPrint('$operation: $error');
+  debugPrint('$operation: ${error.runtimeType}');
   debugPrintStack(stackTrace: stackTrace);
 }

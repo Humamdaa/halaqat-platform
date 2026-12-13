@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/domain.dart';
 import '../../services/supabase_service.dart';
@@ -70,7 +71,7 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
           ..showSnackBar(
             SnackBar(
               content: Text(
-                'فشلت عملية رفض طلب ${req.fullName}',
+                AppError.from(e).message,
               ),
             ),
           );
@@ -238,9 +239,7 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              'فشلت عملية إسناد ${req.fullName}',
-            ),
+            content: Text(AppError.from(e).message),
           ),
         );
     }
@@ -255,9 +254,16 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(
-                'حدث خطأ أثناء تحميل طلبات الانضمام:\n${snap.error}',
-                textAlign: TextAlign.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(AppError.from(snap.error).message,
+                      textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: () => setState(reload),
+                    child: const Text('إعادة المحاولة'),
+                  ),
+                ],
               ),
             ),
           );

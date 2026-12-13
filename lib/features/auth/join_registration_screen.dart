@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../services/supabase_service.dart';
 import 'auth_gate.dart';
@@ -34,6 +35,7 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
   bool submitting = false;
 
   String? error;
+  AppError? inviteError;
 
   String? mosqueName;
   String? mosqueId;
@@ -47,23 +49,12 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
   }
 
   Future<void> _resolveInvite() async {
+    setState(() {
+      loadingInvite = true;
+      inviteError = null;
+    });
     try {
-      final result = await service.client.rpc(
-        'resolve_join_link',
-        params: {
-          'p_token': widget.token,
-        },
-      );
-
-      final rows = List<Map<String, dynamic>>.from(result as List);
-
-      if (rows.isEmpty) {
-        throw Exception(
-          'رابط الانضمام غير صالح أو تم إيقافه.',
-        );
-      }
-
-      final link = rows.first;
+      final link = await service.resolveJoinLink(widget.token);
 
       if (!mounted) return;
 
@@ -75,24 +66,14 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
 
         loadingInvite = false;
       });
-    } catch (e) {
+    } on AppError catch (failure) {
       if (!mounted) return;
 
       setState(() {
         loadingInvite = false;
-        error = _cleanError(e);
+        inviteError = failure;
       });
     }
-  }
-
-  String _cleanError(Object e) {
-    var text = e.toString();
-
-    if (text.startsWith('Exception: ')) {
-      text = text.substring('Exception: '.length);
-    }
-
-    return text;
   }
 
   String get roleLabel {
@@ -200,11 +181,11 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
         ),
         (route) => false,
       );
-    } catch (e) {
+    } on AppError catch (failure) {
       if (!mounted) return;
 
       setState(() {
-        error = _cleanError(e);
+        error = failure.message;
       });
     } finally {
       if (mounted) {
@@ -274,7 +255,7 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'رابط الانضمام غير صالح',
+              'تعذر فتح رابط الانضمام',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
@@ -282,9 +263,14 @@ class _JoinRegistrationScreenState extends State<JoinRegistrationScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              error ?? 'قد يكون الرابط منتهيًا أو تم إيقافه.',
+              (inviteError ?? AppError.invalidInvite).message,
               textAlign: TextAlign.center,
             ),
+            if (inviteError != null && inviteError != AppError.invalidInvite)
+              TextButton(
+                onPressed: _resolveInvite,
+                child: const Text('إعادة المحاولة'),
+              ),
           ],
         ),
       );

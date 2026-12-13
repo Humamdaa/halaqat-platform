@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/supabase_service.dart';
+import 'auth_sign_out_button.dart';
 
 class PendingScreen extends StatelessWidget {
   const PendingScreen({super.key});
@@ -20,9 +20,7 @@ class PendingScreen extends StatelessWidget {
                 'بعد موافقة مشرف المسجد وإسنادك إلى الحلقة ستتمكن من استخدام التطبيق.',
                 textAlign: TextAlign.center),
             const SizedBox(height: 18),
-            OutlinedButton(
-                onPressed: SupabaseService.instance.signOut,
-                child: const Text('تسجيل الخروج')),
+            const AuthSignOutButton(),
           ]),
         ))),
       );

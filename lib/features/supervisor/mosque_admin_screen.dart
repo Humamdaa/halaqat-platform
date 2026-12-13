@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/domain.dart';
 import '../../services/supabase_service.dart';
@@ -294,22 +295,12 @@ class _MosqueAdminScreenState extends State<MosqueAdminScreen> {
           );
         },
       );
-    } catch (error, stackTrace) {
-      debugPrint(
-        'createLinks error: $error',
-      );
-
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
-
+    } catch (error) {
       if (!mounted) {
         return;
       }
 
-      _showMessage(
-        'تعذر إنشاء روابط الانضمام. حاول مرة أخرى.',
-      );
+      _showMessage(AppError.from(error).message);
     }
   }
 
@@ -420,22 +411,12 @@ class _MosqueAdminScreenState extends State<MosqueAdminScreen> {
       for (final item in controllers.values) {
         item.dispose();
       }
-    } catch (error, stackTrace) {
-      debugPrint(
-        'editSettings error: $error',
-      );
-
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
-
+    } catch (error) {
       if (!mounted) {
         return;
       }
 
-      _showMessage(
-        'تعذر حفظ إعدادات النقاط. حاول مرة أخرى.',
-      );
+      _showMessage(AppError.from(error).message);
     }
   }
 

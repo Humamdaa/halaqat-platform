@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 import '../../models/domain.dart';
 import '../../services/supabase_service.dart';
+import '../auth/auth_sign_out_button.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -11,6 +13,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final service = SupabaseService.instance;
+  String? _loadError;
   Membership? membership;
   Map<String, dynamic>? profile;
   Map<String, dynamic>? detail;
@@ -30,66 +33,92 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> load() async {
-    final m = await service.currentMembership();
-    final p = await service.currentProfile();
-    Map<String, dynamic>? d;
-    if (m?.role == AppRole.teacher) d = await service.teacherMe();
-    if (m?.role == AppRole.student) d = await service.studentMe();
-    final raw = await service.activeMembershipRaw();
+    setState(() => _loadError = null);
+    try {
+      final m = await service.currentMembership();
+      if (m == null) throw AppError.permission;
+      final p = await service.currentProfile();
+      if (p == null) throw AppError.unexpected;
+      Map<String, dynamic>? d;
+      if (m.role == AppRole.teacher) d = await service.teacherMe();
+      if (m.role == AppRole.student) d = await service.studentMe();
+      final raw = await service.activeMembershipRaw();
 
-    if (!mounted) return;
-    setState(() {
-      membership = m;
-      profile = p;
-      detail = d;
-      name.text = p?['full_name']?.toString() ?? '';
-      username.text = p?['username']?.toString() ?? '';
-      if (m?.role == AppRole.teacher) {
-        father.text = d?['father_name']?.toString() ?? '';
-        whatsapp.text = d?['whatsapp']?.toString() ?? '';
-      } else if (m?.role == AppRole.student) {
-        father.text = d?['father_name']?.toString() ?? '';
-        mother.text = d?['mother_name']?.toString() ?? '';
-        parentWhatsapp.text = d?['parent_whatsapp']?.toString() ?? '';
-        studentWhatsapp.text = d?['student_whatsapp']?.toString() ?? '';
-      } else if (m?.role == AppRole.supervisor) {
-        whatsapp.text = raw?['contact_whatsapp']?.toString() ?? '';
-      }
-    });
+      if (!mounted) return;
+      setState(() {
+        membership = m;
+        profile = p;
+        detail = d;
+        name.text = p['full_name']?.toString() ?? '';
+        username.text = p['username']?.toString() ?? '';
+        if (m.role == AppRole.teacher) {
+          father.text = d?['father_name']?.toString() ?? '';
+          whatsapp.text = d?['whatsapp']?.toString() ?? '';
+        } else if (m.role == AppRole.student) {
+          father.text = d?['father_name']?.toString() ?? '';
+          mother.text = d?['mother_name']?.toString() ?? '';
+          parentWhatsapp.text = d?['parent_whatsapp']?.toString() ?? '';
+          studentWhatsapp.text = d?['student_whatsapp']?.toString() ?? '';
+        } else if (m.role == AppRole.supervisor) {
+          whatsapp.text = raw?['contact_whatsapp']?.toString() ?? '';
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _loadError = AppError.from(error).message);
+    }
   }
 
   Future<void> save() async {
-    await service.updateProfile({
-      'full_name': name.text.trim(),
-      'username': username.text.trim(),
-    });
-
-    if (membership?.role == AppRole.teacher) {
-      await service.updateTeacherMe({
-        'father_name': father.text.trim(),
-        'whatsapp': whatsapp.text.trim(),
+    try {
+      await service.updateProfile({
+        'full_name': name.text.trim(),
+        'username': username.text.trim(),
       });
-    } else if (membership?.role == AppRole.student) {
-      await service.updateStudentMe({
-        'father_name': father.text.trim(),
-        'mother_name': mother.text.trim(),
-        'parent_whatsapp': parentWhatsapp.text.trim(),
-        'student_whatsapp': studentWhatsapp.text.trim().isEmpty
-            ? null
-            : studentWhatsapp.text.trim(),
-      });
-    } else if (membership?.role == AppRole.supervisor) {
-      await service.updateSupervisorWhatsapp(whatsapp.text.trim());
-    }
 
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تم الحفظ')));
+      if (membership?.role == AppRole.teacher) {
+        await service.updateTeacherMe({
+          'father_name': father.text.trim(),
+          'whatsapp': whatsapp.text.trim(),
+        });
+      } else if (membership?.role == AppRole.student) {
+        await service.updateStudentMe({
+          'father_name': father.text.trim(),
+          'mother_name': mother.text.trim(),
+          'parent_whatsapp': parentWhatsapp.text.trim(),
+          'student_whatsapp': studentWhatsapp.text.trim().isEmpty
+              ? null
+              : studentWhatsapp.text.trim(),
+        });
+      } else if (membership?.role == AppRole.supervisor) {
+        await service.updateSupervisorWhatsapp(whatsapp.text.trim());
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('تم الحفظ')));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppError.from(error).message)),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loadError case final message?) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            TextButton(onPressed: load, child: const Text('إعادة المحاولة')),
+            const AuthSignOutButton(),
+          ],
+        ),
+      );
+    }
     if (profile == null || membership == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -143,8 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       const SizedBox(height: 12),
       FilledButton(onPressed: save, child: const Text('حفظ')),
       const SizedBox(height: 18),
-      OutlinedButton(
-          onPressed: service.signOut, child: const Text('تسجيل الخروج')),
+      const AuthSignOutButton(),
     ]);
   }
 }

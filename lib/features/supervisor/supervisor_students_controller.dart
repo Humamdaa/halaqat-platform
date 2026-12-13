@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/student_performance.dart';
 import '../../services/supervisor_students_service.dart';
@@ -24,7 +25,8 @@ class SupervisorStudentsController extends ChangeNotifier {
   String? circleId;
   bool byCircle = false;
   bool loading = false;
-  bool failed = false;
+  String? errorMessage;
+  bool get failed => errorMessage != null;
   RankingReport? report;
   RankingSort sort = RankingSort.points;
   String _query = '';
@@ -93,7 +95,7 @@ class SupervisorStudentsController extends ChangeNotifier {
     final request = ++_request;
     final previousTerm = term?.id;
     loading = true;
-    failed = false;
+    errorMessage = null;
     if (!reloadTerms) report = null;
     notifyListeners();
     try {
@@ -129,7 +131,7 @@ class SupervisorStudentsController extends ChangeNotifier {
       if (byCircle) circleId = selectedCircle;
       report = data;
     } catch (error) {
-      if (request == _request) failed = true;
+      if (request == _request) errorMessage = AppError.from(error).message;
     } finally {
       if (request == _request) {
         loading = false;
@@ -154,7 +156,8 @@ class StudentPerformanceController extends ChangeNotifier {
   List<PerformanceSession> sessions = [];
   bool hasMore = false;
   bool loading = false;
-  bool failed = false;
+  String? errorMessage;
+  bool get failed => errorMessage != null;
   bool _disposed = false;
   bool _append = false;
 
@@ -164,7 +167,7 @@ class StudentPerformanceController extends ChangeNotifier {
     if (loading) return;
     _append = append;
     loading = true;
-    failed = false;
+    errorMessage = null;
     notifyListeners();
     try {
       final data = await loadPage(append ? sessions.length : 0);
@@ -176,7 +179,7 @@ class StudentPerformanceController extends ChangeNotifier {
         ...data.history.take(pageSize)
       ];
     } catch (error) {
-      if (!_disposed) failed = true;
+      if (!_disposed) errorMessage = AppError.from(error).message;
     } finally {
       if (!_disposed) {
         loading = false;

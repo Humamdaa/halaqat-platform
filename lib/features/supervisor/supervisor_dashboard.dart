@@ -177,10 +177,9 @@ class _SupervisorDashboardState extends State<SupervisorDashboard> {
                           const SizedBox(height: 12),
                           const LinearProgressIndicator(),
                         ],
-                        if (controller.failed)
+                        if (controller.errorMessage case final message?)
                           ReportRetry(
-                              label: 'تعذر تحميل الترتيب',
-                              retry: controller.refresh),
+                              label: message, retry: controller.refresh),
                         if (report != null && !noCircles) ...[
                           const SizedBox(height: 16),
                           Wrap(spacing: 20, runSpacing: 8, children: [

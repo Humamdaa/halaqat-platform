@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/errors/app_error.dart';
 
 import '../../models/point_adjustment.dart';
 import '../../services/point_adjustment_service.dart';
@@ -15,7 +16,7 @@ class PointAdjustmentHistory extends StatefulWidget {
 class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
   final _entries = <PointAdjustment>[];
   bool _loading = true;
-  bool _failed = false;
+  String? _error;
   bool _hasMore = false;
 
   @override
@@ -27,7 +28,7 @@ class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
   Future<void> _nextPage() async {
     setState(() {
       _loading = true;
-      _failed = false;
+      _error = null;
     });
     try {
       final page = await widget.load(_entries.length);
@@ -37,10 +38,10 @@ class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
         _hasMore = page.length > PointAdjustmentService.pageSize;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _failed = true;
+        _error = AppError.from(error).message;
         _loading = false;
       });
     }
@@ -53,7 +54,7 @@ class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
           Text('سجل تعديلات النقاط',
               style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          if (_entries.isEmpty && !_loading && !_failed)
+          if (_entries.isEmpty && !_loading && _error == null)
             const Text('لا توجد تعديلات خارج الجلسات.'),
           for (final entry in _entries)
             Card(
@@ -69,10 +70,8 @@ class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
               ),
             )),
           if (_loading) const LinearProgressIndicator(),
-          if (_failed)
-            TextButton(
-                onPressed: _nextPage,
-                child: const Text('تعذر تحميل التعديلات · إعادة المحاولة'))
+          if (_error case final message?)
+            TextButton(onPressed: _nextPage, child: Text(message))
           else if (_hasMore && !_loading)
             TextButton(
                 onPressed: _nextPage, child: const Text('عرض تعديلات أقدم')),

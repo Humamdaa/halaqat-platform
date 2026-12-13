@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/errors/app_error.dart';
 
 import 'core/app_config.dart';
 import 'core/app_theme.dart';
@@ -9,6 +10,18 @@ import 'features/auth/join_registration_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = (_) => const Center(
+        child: Text(
+          'حدث خطأ غير متوقع.',
+          textDirection: TextDirection.rtl,
+        ),
+      );
+  ErrorWidget.builder = (_) => const Center(
+        child: Text(
+          'حدث خطأ غير متوقع.',
+          textDirection: TextDirection.rtl,
+        ),
+      );
 
   try {
     await dotenv.load(fileName: '.env');
@@ -21,13 +34,8 @@ Future<void> main() async {
     );
 
     runApp(const HalaqatApp());
-  } catch (e, stackTrace) {
-    runApp(
-      StartupErrorApp(
-        error: e.toString(),
-        stackTrace: stackTrace.toString(),
-      ),
-    );
+  } catch (error) {
+    runApp(StartupErrorApp(error: AppError.from(error)));
   }
 }
 
@@ -93,34 +101,34 @@ class StartupErrorApp extends StatelessWidget {
   const StartupErrorApp({
     super.key,
     required this.error,
-    required this.stackTrace,
   });
 
-  final String error;
-  final String stackTrace;
+  final AppError error;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      home: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: ListView(
-              children: [
-                const Text(
-                  'Startup Error',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red,
+      theme: AppTheme.light(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: ListView(
+                children: [
+                  const Text(
+                    'تعذر تشغيل التطبيق',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                SelectableText(error),
-                const SizedBox(height: 20),
-                SelectableText(stackTrace),
-              ],
+                  const SizedBox(height: 16),
+                  Text(error.message),
+                ],
+              ),
             ),
           ),
         ),
