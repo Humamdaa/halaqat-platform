@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:halaqat_real_app/models/teacher_models.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/errors/app_error.dart';
 import '../core/app_config.dart';
 import '../models/domain.dart';
 import '../features/supervisor/mosque_admin/mosque_admin_models.dart';
@@ -12,14 +13,28 @@ class SupabaseService {
   SupabaseClient get client => Supabase.instance.client;
   String? get userId => client.auth.currentUser?.id;
 
-  Future<void> signIn(String email, String password) async {
-    await client.auth.signInWithPassword(
-      email: email.trim(),
-      password: password,
-    );
-  }
+  Future<void> signIn(String email, String password) =>
+      AppError.guard(() async {
+        await client.auth.signInWithPassword(
+          email: email.trim(),
+          password: password,
+        );
+      });
 
-  Future<void> signOut() => client.auth.signOut();
+  Future<void> signOut() => AppError.guard(client.auth.signOut);
+
+  Future<void> refreshSession() => AppError.guard(() async {
+        await client.auth.refreshSession();
+      });
+
+  Future<Map<String, dynamic>> resolveJoinLink(String token) =>
+      AppError.guard(() async {
+        final resolved =
+            await client.rpc('resolve_join_link', params: {'p_token': token});
+        final links = List<Map<String, dynamic>>.from(resolved as List);
+        if (links.isEmpty) throw AppError.invalidInvite;
+        return links.first;
+      });
 
   Future<void> registerFromToken({
     required String token,
@@ -28,48 +43,41 @@ class SupabaseService {
     required String password,
     required String fullName,
     required Map<String, dynamic> applicationData,
-  }) async {
-    final resolved =
-        await client.rpc('resolve_join_link', params: {'p_token': token});
-    final links = List<Map<String, dynamic>>.from(resolved as List);
-    if (links.isEmpty) {
-      throw Exception('رابط الدعوة غير صالح أو متوقف.');
-    }
-    final link = links.first;
-    if (link['role'] != role) {
-      throw Exception('نوع التسجيل لا يطابق رابط الدعوة.');
-    }
+  }) =>
+      AppError.guard(() async {
+        final link = await resolveJoinLink(token);
+        if (link['role'] != role) throw AppError.inviteRoleMismatch;
 
-    final result = await client.auth.signUp(
-      email: AppConfig.internalEmail(username),
-      password: password,
-      data: {'username': username.trim(), 'full_name': fullName.trim()},
-    );
-    final uid = result.user?.id;
-    if (uid == null) throw Exception('تعذر إنشاء الحساب.');
+        final result = await client.auth.signUp(
+          email: AppConfig.internalEmail(username),
+          password: password,
+          data: {'username': username.trim(), 'full_name': fullName.trim()},
+        );
+        final uid = result.user?.id;
+        if (uid == null) throw AppError.registrationFailed;
 
-    await client.from('join_requests').insert({
-      'mosque_id': link['mosque_id'],
-      'profile_id': uid,
-      'join_link_id': link['join_link_id'],
-      'requested_role': role,
-      'status': 'pending',
-      'application_data': applicationData,
-    });
-  }
+        await client.from('join_requests').insert({
+          'mosque_id': link['mosque_id'],
+          'profile_id': uid,
+          'join_link_id': link['join_link_id'],
+          'requested_role': role,
+          'status': 'pending',
+          'application_data': applicationData,
+        });
+      });
 
-  Future<Membership?> currentMembership() async {
-    final uid = userId;
-    if (uid == null) return null;
-    final rows = await client
-        .from('mosque_memberships')
-        .select('id,mosque_id,profile_id,role,mosques(name)')
-        .eq('profile_id', uid)
-        .eq('status', 'active')
-        .limit(1);
-    if (rows.isEmpty) return null;
-    return Membership.fromMap(rows.first);
-  }
+  Future<Membership?> currentMembership() => AppError.guard(() async {
+        final uid = userId;
+        if (uid == null) return null;
+        final rows = await client
+            .from('mosque_memberships')
+            .select('id,mosque_id,profile_id,role,mosques(name)')
+            .eq('profile_id', uid)
+            .eq('status', 'active')
+            .limit(1);
+        if (rows.isEmpty) return null;
+        return Membership.fromMap(rows.first);
+      });
 
   Future<bool> hasPendingRequest() async {
     final uid = userId;
@@ -143,13 +151,13 @@ class SupabaseService {
     final rows = List<Map<String, dynamic>>.from(result as List);
 
     if (rows.isEmpty) {
-      throw Exception('تعذر إنشاء رابط الانضمام.');
+      throw AppError.joinLinkFailed;
     }
 
     final token = rows.first['token']?.toString();
 
     if (token == null || token.isEmpty) {
-      throw Exception('تعذر الحصول على رمز رابط الانضمام.');
+      throw AppError.joinLinkFailed;
     }
 
     return token;
@@ -465,9 +473,7 @@ class SupabaseService {
       final term = await activeTerm(mosqueId);
 
       if (term == null) {
-        throw Exception(
-          'لا توجد دورة حالية. أنشئ أو فعّل دورة أولاً.',
-        );
+        throw AppError.noActiveTerm;
       }
 
       resolvedTermId = term['id'].toString();
@@ -719,9 +725,7 @@ class SupabaseService {
     final membership = await activeMembershipRaw();
 
     if (membership == null) {
-      throw Exception(
-        'Active membership not found.',
-      );
+      throw userId == null ? AppError.sessionExpired : AppError.permission;
     }
 
     final mosqueId = membership['mosque_id'].toString();

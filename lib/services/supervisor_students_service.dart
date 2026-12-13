@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/supervisor/mosque_admin/mosque_admin_models.dart';
 import '../models/student_performance.dart';
@@ -35,17 +34,10 @@ class SupervisorStudentsService {
   Future<T> _load<T>(String operation, Future<T> Function() request) async {
     try {
       return await request();
-    } on PostgrestException catch (error) {
-      if (kDebugMode) {
-        debugPrint('[Supervisor students] $operation failed '
-            '(code: ${error.code}): ${error.message}');
-        if (error.details != null) debugPrint('Details: ${error.details}');
-        if (error.hint != null) debugPrint('Hint: ${error.hint}');
-      }
-      rethrow;
     } catch (error, stack) {
       if (kDebugMode) {
-        debugPrint('[Supervisor students] $operation failed: $error');
+        debugPrint('[Supervisor students] $operation failed: '
+            '${error.runtimeType}');
         debugPrintStack(stackTrace: stack);
       }
       rethrow;

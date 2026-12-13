@@ -27,7 +27,9 @@ class PointAdjustmentService {
         'p_request_id': request.id,
       });
     } on PostgrestException catch (error) {
-      if (kDebugMode) debugPrint('Point adjustment failed: $error');
+      if (kDebugMode) {
+        debugPrint('Point adjustment failed: ${error.runtimeType}');
+      }
       if (error.code == '42501') throw PointAdjustmentRejection.permission;
       if (error.code == '22023') throw PointAdjustmentRejection.validation;
       rethrow;
@@ -68,7 +70,9 @@ class PointAdjustmentService {
           .range(offset, offset + pageSize);
       return rows.map(PointAdjustment.fromMap).toList();
     } catch (error) {
-      if (kDebugMode) debugPrint('Point adjustment history failed: $error');
+      if (kDebugMode) {
+        debugPrint('Point adjustment history failed: ${error.runtimeType}');
+      }
       rethrow;
     }
   }
