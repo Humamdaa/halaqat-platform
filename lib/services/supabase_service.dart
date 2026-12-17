@@ -384,7 +384,7 @@ class SupabaseService {
   Future<List<Map<String, dynamic>>> studentHistory(String studentId) async {
     final rows = await client
         .from('student_session_records')
-        .select('*,sessions(session_date,circle_id)')
+        .select('*,sessions(session_date,circle_id,term_id,terms(name))')
         .eq('student_id', studentId)
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
