@@ -5,8 +5,10 @@ import '../../models/point_adjustment.dart';
 import '../../services/point_adjustment_service.dart';
 
 class PointAdjustmentHistory extends StatefulWidget {
-  const PointAdjustmentHistory({super.key, required this.load});
+  const PointAdjustmentHistory(
+      {super.key, required this.load, this.expandable = false});
 
+  final bool expandable;
   final Future<List<PointAdjustment>> Function(int) load;
 
   @override
@@ -57,18 +59,45 @@ class _PointAdjustmentHistoryState extends State<PointAdjustmentHistory> {
           if (_entries.isEmpty && !_loading && _error == null)
             const Text('لا توجد تعديلات خارج الجلسات.'),
           for (final entry in _entries)
-            Card(
-                child: ListTile(
-              title: Text(entry.reason),
-              subtitle: Text(
-                '${entry.teacher} • ${MaterialLocalizations.of(context).formatCompactDate(entry.createdAt.toLocal())}',
-              ),
-              trailing: Text(
-                entry.amount > 0 ? '+${entry.amount}' : '${entry.amount}',
-                textDirection: TextDirection.ltr,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            )),
+            if (widget.expandable)
+              Card(
+                  child: ExpansionTile(
+                shape: const Border(),
+                title: Text(
+                    entry.amount > 0 ? '+${entry.amount}' : '${entry.amount}',
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: entry.amount > 0
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.bold)),
+                subtitle: Text(MaterialLocalizations.of(context)
+                    .formatCompactDate(entry.createdAt.toLocal())),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Divider(),
+                  Text(entry.reason,
+                      style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 8),
+                  Text(entry.teacher,
+                      style: Theme.of(context).textTheme.labelLarge),
+                ],
+              ))
+            else
+              Card(
+                  child: ListTile(
+                title: Text(entry.reason),
+                subtitle: Text(
+                  '${entry.teacher} • ${MaterialLocalizations.of(context).formatCompactDate(entry.createdAt.toLocal())}',
+                ),
+                trailing: Text(
+                  entry.amount > 0 ? '+${entry.amount}' : '${entry.amount}',
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              )),
           if (_loading) const LinearProgressIndicator(),
           if (_error case final message?)
             TextButton(onPressed: _nextPage, child: Text(message))
