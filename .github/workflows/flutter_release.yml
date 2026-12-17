@@ -69,7 +69,7 @@ jobs:
           test "v${version%%+*}" = "$RELEASE_TAG"
           flutter pub get
 
-      - name: Build signed ARM64 APK
+      - name: Build signed Universal APK
         env:
           KEYSTORE_BASE64: ${{ secrets.HALAQAT_KEYSTORE_BASE64 }}
           HALAQAT_KEYSTORE_PASSWORD: ${{ secrets.HALAQAT_KEYSTORE_PASSWORD }}
@@ -84,24 +84,24 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HALAQAT_KEYSTORE_PATH"
           trap 'rm -f "$HALAQAT_KEYSTORE_PATH"' EXIT
-          flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk arm64-release.apk
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk universal-release.apk
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$signer"
-          "$signer" verify --verbose --print-certs arm64-release.apk
+          "$signer" verify --verbose --print-certs universal-release.apk
 
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release.json"; then
-            if jq -e '.assets | any(.name == "arm64-release.apk")' "$RUNNER_TEMP/release.json" >/dev/null; then
+            if jq -e '.assets | any(.name == "universal-release.apk")' "$RUNNER_TEMP/release.json" >/dev/null; then
               echo 'APK already attached; refusing to overwrite a published asset.'
               exit 1
             fi
-            gh release upload "$RELEASE_TAG" arm64-release.apk --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" universal-release.apk --repo "$GITHUB_REPOSITORY"
             gh release edit "$RELEASE_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" arm64-release.apk --verify-tag --title "Halaqat $RELEASE_TAG" --generate-notes --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" universal-release.apk --verify-tag --title "Halaqat $RELEASE_TAG" --generate-notes --repo "$GITHUB_REPOSITORY"
           fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets
