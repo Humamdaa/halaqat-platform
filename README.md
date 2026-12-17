@@ -62,6 +62,15 @@ flutter build apk --release
 
 The feature tests use local fixtures rather than a live Supabase project. Run the SQL fixtures against disposable, empty PostgreSQL databases with `psql -f supabase/tests/supervisor_student_report.sql` and `psql -f supabase/tests/student_point_adjustments.sql`. The point-adjustment fixture initializes its database, so use a separate database for that file.
 
+## Choosing an Android APK
+
+Download one APK from the GitHub Release.
+
+- `arm64-release.apk` — Recommended for most modern Android phones and tablets.
+- `armv7-release.apk` — Older devices running 32-bit ARM Android.
+- `x86_64-release.apk` — Android devices and emulators running x86-64.
+- `universal-release.apk` — Larger download covering all three architectures. Choose this if you’re unsure.
+
 ## Signed Android builds
 
 The current release is **1.0.0**, with Android version code **4**. Android uses the existing package ID to preserve installation identity. For future updates, reuse the release signing key and increment the version code.
