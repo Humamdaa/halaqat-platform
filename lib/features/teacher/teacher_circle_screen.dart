@@ -10,16 +10,20 @@ import 'widgets/teacher_circle_overview.dart';
 import 'teacher_controller.dart';
 import 'teacher_date_format.dart';
 import 'teacher_session_screen.dart';
+import 'offline_controller.dart';
+import 'widgets/pending_sessions.dart';
 
 class TeacherCircleScreen extends StatefulWidget {
   const TeacherCircleScreen({
     super.key,
     required this.circle,
+    required this.offline,
     this.initialReport,
     this.onReportChanged,
   });
 
   final TeacherCircle circle;
+  final OfflineController offline;
   final TeacherCircleReport? initialReport;
   final ValueChanged<TeacherCircleReport>? onReportChanged;
 
@@ -29,6 +33,7 @@ class TeacherCircleScreen extends StatefulWidget {
 
 class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
   late final TeacherCircleController controller;
+  late int confirmed;
 
   @override
   void initState() {
@@ -39,7 +44,15 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
       initialReport: widget.initialReport,
     );
 
+    confirmed = widget.offline.confirmed;
+    widget.offline.addListener(_syncChanged);
     if (widget.initialReport == null) _refresh();
+  }
+
+  void _syncChanged() {
+    if (confirmed == widget.offline.confirmed) return;
+    confirmed = widget.offline.confirmed;
+    _refresh();
   }
 
   Future<void> _refresh() async {
@@ -52,6 +65,7 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
 
   @override
   void dispose() {
+    widget.offline.removeListener(_syncChanged);
     controller.dispose();
     super.dispose();
   }
@@ -71,7 +85,7 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
               ]),
             ),
             body: ListenableBuilder(
-              listenable: controller,
+              listenable: Listenable.merge([controller, widget.offline]),
               builder: (context, _) {
                 final report = controller.report;
                 final summaries = {
@@ -90,6 +104,9 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
                           report: report, onStudent: _openStudent),
                   ]),
                   _tab('students', [
+                    if (report == null)
+                      for (final student in widget.offline.roster(widget.circle)?.students ?? <StudentSessionRecord>[])
+                        ListTile(title: Text(student.fullName)),
                     if (report != null && report.students.isEmpty)
                       const Text('لا يوجد طلاب مسجلون في هذه الحلقة.'),
                     for (final student
@@ -114,6 +131,7 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
                     if (widget.circle.canCreateSession) _createButton(),
                     const SizedBox(height: 12),
                     if (!controller.isLoading &&
+                        !widget.offline.pending.any((s) => s.session.circleId == widget.circle.id) &&
                         controller.sessions.isEmpty &&
                         controller.errorMessage == null)
                       const _EmptySessions(),
@@ -123,7 +141,8 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
                         summary: summaries[session.id],
                         isDeleting: controller.isDeleting(session.id),
                         onOpen: () => _openSession(session),
-                        onDelete: widget.circle.canCreateSession
+                        onDelete: widget.circle.canCreateSession &&
+                                widget.offline.online != false
                             ? () => _deleteSession(session)
                             : null,
                       ),
@@ -158,6 +177,7 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
               Text(widget.circle.termName,
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
+              PendingSessions(offline: widget.offline, circle: widget.circle),
               if (!widget.circle.canCreateSession) const _ReadOnlyBanner(),
               if (controller.isLoading) const LinearProgressIndicator(),
               if (controller.errorMessage case final message?)
@@ -293,7 +313,19 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
 
     titleController.dispose();
 
-    if (result == null) {
+    if (result == null || !mounted) {
+      return;
+    }
+
+    final offline = widget.offline;
+    if (offline.refreshed || offline.roster(widget.circle) != null ||
+        offline.online == false) {
+      try {
+        final draft = await offline.create(widget.circle, result.date, result.title);
+        if (mounted) await openPending(context, offline, draft);
+      } catch (e) {
+        if (mounted) _showMessage('تعذّر حفظ الجلسة محلياً. تحقق من القائمة ومساحة التخزين.');
+      }
       return;
     }
 
@@ -318,6 +350,10 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
   }
 
   Future<void> _openSession(TeacherSession session) async {
+    if (widget.offline.online == false) {
+      _showMessage('تحتاج إلى اتصال لفتح جلسة محفوظة على الخادم.');
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Directionality(
         textDirection: TextDirection.rtl,
@@ -330,6 +366,7 @@ class _TeacherCircleScreenState extends State<TeacherCircleScreen> {
   Future<void> _deleteSession(
     TeacherSession session,
   ) async {
+    if (widget.offline.online == false) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {

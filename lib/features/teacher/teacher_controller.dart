@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
-import '../../core/errors/app_error.dart';
 
-import '../../models/teacher_models.dart';
+import '../../core/errors/app_error.dart';
+import '../../models/offline_session.dart';
 import '../../models/teacher_circle_report.dart';
+import '../../models/teacher_models.dart';
 import '../../services/supabase_service.dart';
 import '../../services/teacher_supabase_service.dart';
+import 'offline_controller.dart';
 
 class TeacherHomeController extends ChangeNotifier {
   final SupabaseService _service = SupabaseService.instance;
@@ -236,10 +238,14 @@ class TeacherCircleController extends ChangeNotifier {
 class TeacherSessionController extends ChangeNotifier {
   TeacherSessionController({
     required this.session,
+    this.local,
+    this.offline,
     this.readOnly = false,
   });
 
   final TeacherSession session;
+  final PendingSession? local;
+  final OfflineController? offline;
   final bool readOnly;
   bool _disposed = false;
   final SupabaseService _service = SupabaseService.instance;
@@ -279,6 +285,11 @@ class TeacherSessionController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
 
     try {
+      if (local case final draft?) {
+        _pointSettings = draft.roster.settings;
+        _records = draft.roster.students.toList();
+        return;
+      }
       if (!readOnly) _pointSettings = await _service.getTeacherPointSettings();
 
       _records = await _service.getTeacherSessionStudents(
@@ -316,6 +327,7 @@ class TeacherSessionController extends ChangeNotifier {
   Future<bool> saveStudent(
     String studentId,
   ) async {
+    if (local != null) return saveAll();
     if (readOnly || _savingStudents.contains(studentId)) {
       return false;
     }
@@ -354,7 +366,7 @@ class TeacherSessionController extends ChangeNotifier {
     }
   }
 
-  Future<bool> saveAll() async {
+  Future<bool> saveAll({String? title, DateTime? date}) async {
     if (readOnly || _isSavingAll) {
       return false;
     }
@@ -364,6 +376,10 @@ class TeacherSessionController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
 
     try {
+      if (local != null) {
+        await offline!.save(session.id, _records, title: title, date: date);
+        return true;
+      }
       await _service.saveTeacherSessionRecords(
         sessionId: session.id,
         records: _records,

@@ -264,6 +264,16 @@ class _StudentSessionCardState extends State<StudentSessionCard> {
               SizedBox(
                 width: 220,
                 child: _PointsEditor(
+                  label: 'نقاط اللباس',
+                  value: _draft.clothingPoints,
+                  onChanged: (value) {
+                    _update(_draft.copyWith(clothingPoints: value));
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: _PointsEditor(
                   label: 'نقاط عامة',
                   value: _draft.bonusPoints,
                   onChanged: (value) {

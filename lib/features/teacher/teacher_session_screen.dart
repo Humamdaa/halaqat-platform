@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/teacher_models.dart';
+import '../../models/offline_session.dart';
+import 'offline_controller.dart';
 import 'teacher_controller.dart';
 import 'teacher_date_format.dart';
 import 'widgets/student_session_card.dart';
@@ -10,10 +12,14 @@ class TeacherSessionScreen extends StatefulWidget {
     super.key,
     required this.circle,
     required this.session,
+    this.local,
+    this.offline,
   });
 
   final TeacherCircle circle;
   final TeacherSession session;
+  final PendingSession? local;
+  final OfflineController? offline;
 
   @override
   State<TeacherSessionScreen> createState() => _TeacherSessionScreenState();
@@ -21,12 +27,27 @@ class TeacherSessionScreen extends StatefulWidget {
 
 class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
   late final TeacherSessionController controller;
+  late final TextEditingController title;
+  late DateTime date;
+  int edits = 0;
+  int saved = 0;
+
+  void _changed() {
+    if (widget.local == null) return;
+    final wasClean = edits == saved;
+    edits++;
+    if (wasClean) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
 
+    title = TextEditingController(text: widget.session.title);
+    date = widget.session.sessionDate;
     controller = TeacherSessionController(
+      local: widget.local,
+      offline: widget.offline,
       session: widget.session,
       readOnly: !widget.circle.canCreateSession,
     );
@@ -36,12 +57,26 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
 
   @override
   void dispose() {
+    title.dispose();
     controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.local == null) return _editor();
+    return PopScope<void>(
+      canPop: edits == saved,
+      onPopInvokedWithResult: (popped, _) async {
+        if (popped || controller.isSavingAll) return;
+        await _saveAll();
+        if (mounted && edits == saved) Navigator.of(context).pop();
+      },
+      child: _editor(),
+    );
+  }
+
+  Widget _editor() {
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -55,7 +90,7 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
         builder: (context, _) {
           if (controller.readOnly ||
               controller.isLoading ||
-              controller.records.isEmpty) {
+              (controller.records.isEmpty && widget.local == null)) {
             return const SizedBox.shrink();
           }
 
@@ -74,8 +109,8 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
                   : const Icon(
                       Icons.save_rounded,
                     ),
-              label: const Text(
-                'حفظ جميع الطلاب',
+              label: Text(
+                widget.local == null ? 'حفظ جميع الطلاب' : 'حفظ الجلسة على الجهاز',
               ),
             ),
           );
@@ -97,7 +132,7 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
             );
           }
 
-          if (controller.records.isEmpty) {
+          if (controller.records.isEmpty && widget.local == null) {
             return const _EmptyStudents();
           }
 
@@ -127,13 +162,40 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
               14,
               100,
             ),
-            itemCount: controller.records.length,
+            itemCount: controller.records.length + (widget.local == null ? 0 : 1),
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (
               context,
               index,
             ) {
-              final record = controller.records[index];
+              if (widget.local != null && index == 0) {
+                return Column(children: [
+                  const Text('جلسة محلية • احفظ التعديلات قبل الخروج. تبدأ المزامنة بعد إغلاق الجلسة عند توفر الاتصال.'),
+                  TextField(
+                    controller: title,
+                    onChanged: (_) => _changed(),
+                    decoration: const InputDecoration(labelText: 'عنوان الجلسة'),
+                  ),
+                  ListTile(
+                    title: Text(formatTeacherDate(date)),
+                    trailing: const Icon(Icons.edit_calendar),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: date,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (mounted && picked != null) {
+                        _changed();
+                        setState(() => date = picked);
+                      }
+                    },
+                  ),
+                  if (controller.records.isEmpty) const Text('لا يوجد طلاب مسجلون.'),
+                ]);
+              }
+              final record = controller.records[index - (widget.local == null ? 0 : 1)];
 
               return StudentSessionCard(
                 key: ValueKey(
@@ -144,8 +206,12 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
                 isSaving: controller.isStudentSaving(
                   record.studentId,
                 ),
-                onChanged: controller.updateDraft,
+                onChanged: (record) {
+                  controller.updateDraft(record);
+                  _changed();
+                },
                 onSave: () async {
+                  if (widget.local != null) return _saveAll();
                   final success = await controller.saveStudent(
                     record.studentId,
                   );
@@ -169,15 +235,19 @@ class _TeacherSessionScreenState extends State<TeacherSessionScreen> {
   }
 
   Future<void> _saveAll() async {
-    final success = await controller.saveAll();
+    final revision = edits;
+    final success = await controller.saveAll(title: title.text.trim(), date: date);
 
     if (!mounted) {
       return;
     }
 
+    if (success && widget.local != null) setState(() => saved = revision);
     _showMessage(
       success
-          ? 'تم حفظ بيانات الجلسة بنجاح.'
+          ? (widget.local == null
+              ? 'تم حفظ بيانات الجلسة بنجاح.'
+              : 'حُفظت الجلسة على الجهاز.')
           : controller.actionError ?? 'تعذر حفظ بيانات الجلسة.',
     );
   }

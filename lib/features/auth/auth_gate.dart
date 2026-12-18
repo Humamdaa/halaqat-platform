@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/app_error.dart';
 import '../../models/domain.dart';
+import '../../services/offline_session_service.dart';
 import '../../services/supabase_service.dart';
 import '../student/student_home.dart';
 import '../supervisor/supervisor_home.dart';
@@ -47,14 +48,42 @@ class _AuthGateState extends State<AuthGate> {
         }
       });
     }, onError: (Object error) {
-      setState(() => _authError = AppError.from(error));
+      final failure = AppError.from(error);
+      if (auth.currentSession != null &&
+          (failure == AppError.network || failure == AppError.timeout)) {
+        setState(() => _membership = _loadMembership());
+        return;
+      }
+      setState(() => _authError = failure);
     });
   }
 
   Future<({Membership? data, AppError? error})> _loadMembership() async {
+    final uid = _service.userId;
     try {
-      return (data: await _service.currentMembership(), error: null);
+      final member = await _service.currentMembership().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw AppError.timeout,
+          );
+      if (uid != null && member?.role != AppRole.teacher) {
+        try {
+          await SessionStore.forget(uid);
+        } catch (e) {
+          debugPrint('Roster invalidation: ${e.runtimeType}');
+        }
+      }
+      return (data: member, error: null);
     } on AppError catch (error) {
+      if (uid != null && (error == AppError.network || error == AppError.timeout)) {
+        try {
+          final cached = await SessionStore.restore(uid);
+          if (cached != null && uid == _service.userId) {
+            return (data: cached, error: null);
+          }
+        } catch (e) {
+          debugPrint('Roster restore: ${e.runtimeType}');
+        }
+      }
       return (data: null, error: error);
     }
   }
@@ -113,7 +142,10 @@ class _AuthGateState extends State<AuthGate> {
     return FutureBuilder<({Membership? data, AppError? error})>(
       future: _membership,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        final previous = snapshot.data?.data;
+        final keepTeacher = previous?.role == AppRole.teacher &&
+            previous?.profileId == _service.userId;
+        if (snapshot.connectionState != ConnectionState.done && !keepTeacher) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -128,7 +160,8 @@ class _AuthGateState extends State<AuthGate> {
         if (membership == null) return const PendingScreen();
         return switch (membership.role) {
           AppRole.supervisor => SupervisorHome(membership: membership),
-          AppRole.teacher => TeacherHome(membership: membership),
+          AppRole.teacher => TeacherHome(
+              key: ValueKey(membership.id), membership: membership),
           AppRole.student => StudentHome(membership: membership),
         };
       },

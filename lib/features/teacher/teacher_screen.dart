@@ -6,9 +6,12 @@ import '../supervisor/student_performance_screen.dart';
 import 'teacher_circle_screen.dart';
 import 'teacher_controller.dart';
 import 'teacher_date_format.dart';
+import 'offline_controller.dart';
+import 'widgets/pending_sessions.dart';
 
 class TeacherScreen extends StatefulWidget {
-  const TeacherScreen({super.key});
+  const TeacherScreen({super.key, required this.offline});
+  final OfflineController offline;
 
   @override
   State<TeacherScreen> createState() => _TeacherScreenState();
@@ -16,15 +19,25 @@ class TeacherScreen extends StatefulWidget {
 
 class _TeacherScreenState extends State<TeacherScreen> {
   late final TeacherHomeController controller;
+  late int confirmed;
 
   @override
   void initState() {
     super.initState();
     controller = TeacherHomeController()..load();
+    confirmed = widget.offline.confirmed;
+    widget.offline.addListener(_syncChanged);
+  }
+
+  void _syncChanged() {
+    if (confirmed == widget.offline.confirmed) return;
+    confirmed = widget.offline.confirmed;
+    controller.load();
   }
 
   @override
   void dispose() {
+    widget.offline.removeListener(_syncChanged);
     controller.dispose();
     super.dispose();
   }
@@ -32,6 +45,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   void _openCircle(TeacherCircle circle) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TeacherCircleScreen(
+        offline: widget.offline,
         circle: circle,
         initialReport: controller.reportFor(circle.id),
         onReportChanged: (report) => controller.updateReport(circle.id, report),
@@ -41,11 +55,15 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([controller, widget.offline]),
         builder: (context, _) => LayoutBuilder(builder: (context, constraints) {
           final inset =
               ((constraints.maxWidth - 1100) / 2).clamp(16.0, double.infinity);
-          final circles = controller.circles;
+          final offline = widget.offline;
+          final loaded = {for (final c in controller.circles) c.id: c};
+          final circles = offline.refreshed || offline.circles.isNotEmpty
+              ? offline.circles
+              : controller.circles;
           final width = constraints.maxWidth - 2 * inset;
           final columns = width >= 980
               ? 3
@@ -55,13 +73,16 @@ class _TeacherScreenState extends State<TeacherScreen> {
           const gap = 12.0;
           final cardWidth = (width - (columns - 1) * gap) / columns;
           return RefreshIndicator(
-            onRefresh: controller.load,
+            onRefresh: () async {
+              await Future.wait([controller.load(), offline.refresh()]);
+            },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(inset, 22, inset, 24),
               children: [
                 Text('حلقاتي',
                     style: Theme.of(context).textTheme.headlineSmall),
+                PendingSessions(offline: offline),
                 const SizedBox(height: 16),
                 if (controller.isLoading) const LinearProgressIndicator(),
                 if (controller.errorMessage case final message?)
@@ -87,9 +108,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     SizedBox(
                         width: cardWidth,
                         child: _CircleCard(
+                          logoUrl: loaded[circle.id]?.logoUrl,
                           circle: circle,
                           report: controller.reportFor(circle.id),
-                          reportFailed: controller.reportFailed(circle.id),
+                          reportFailed: controller.reportFailed(circle.id) ||
+                              (!controller.isLoading && controller.reportFor(circle.id) == null),
                           onOpen: () => _openCircle(circle),
                         )),
                 ]),
@@ -102,6 +125,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
 class _CircleCard extends StatelessWidget {
   const _CircleCard({
+    this.logoUrl,
     required this.circle,
     required this.report,
     required this.reportFailed,
@@ -109,6 +133,7 @@ class _CircleCard extends StatelessWidget {
   });
 
   final TeacherCircle circle;
+  final String? logoUrl;
   final TeacherCircleReport? report;
   final bool reportFailed;
   final VoidCallback onOpen;
@@ -119,7 +144,7 @@ class _CircleCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final metadataStyle =
         theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
-    final logo = circle.logoUrl?.trim();
+    final logo = logoUrl?.trim();
     final data = report;
     final latestSession = data?.sessions.firstOrNull?.session;
 
